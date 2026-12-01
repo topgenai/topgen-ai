@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TopGen Ai — 3D Tactical Website Generator</title>
+  <script src="https://tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-matte: #121316;
+      --panel-grey: #1c1e24;
+      --gold: #ffd000;
+      --gold-dark: #b39200;
+      --crimson: #ff2a4b;
+      --crimson-dark: #990f24;
+    }
+
+    body {
+      background-color: var(--bg-matte);
+      color: #e5e7eb;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-image: radial-gradient(#262932 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* 3D Gadget Hardware Panels */
+    .gadget-panel {
+      background: linear-gradient(145deg, #22252d, #17191f);
+      border: 1px solid #2e323d;
+      border-top: 2px solid #3a3f4d;
+      box-shadow: 
+        0 12px 24px rgba(0, 0, 0, 0.7),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+    }
+
+    /* Recessed Screen / Input Well */
+    .gadget-well {
+      background: #0d0e11;
+      border: 1px solid #262932;
+      box-shadow: 
+        inset 0 4px 10px rgba(0, 0, 0, 0.85),
+        0 1px 0 rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+
+    /* 3D Tactile Gold Button */
+    .btn-3d-gold {
+      background: linear-gradient(180deg, #ffe033 0%, var(--gold) 100%);
+      color: #111;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-radius: 10px;
+      border-top: 1px solid #fff599;
+      box-shadow: 
+        0 6px 0 var(--gold-dark),
+        0 10px 18px rgba(0, 0, 0, 0.6);
+      transition: all 0.1s ease;
+    }
+    .btn-3d-gold:hover { filter: brightness(1.06); }
+    .btn-3d-gold:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 var(--gold-dark), 0 3px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    /* 3D Tactile Red Trim Button */
+    .btn-3d-red {
+      background: linear-gradient(180deg, #ff4d6a 0%, var(--crimson) 100%);
+      color: #fff;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-radius: 10px;
+      border-top: 1px solid #ff99aa;
+      box-shadow: 
+        0 5px 0 var(--crimson-dark),
+        0 8px 15px rgba(0, 0, 0, 0.5);
+      transition: all 0.1s ease;
+    }
+    .btn-3d-red:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 var(--crimson-dark), 0 2px 5px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Mini Tactile Preset Chip */
+    .chip-3d {
+      background: linear-gradient(180deg, #2a2e38 0%, #1e2129 100%);
+      border: 1px solid #383d4a;
+      box-shadow: 0 3px 0 #111317;
+      transition: all 0.1s ease;
+    }
+    .chip-3d:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .chip-3d:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #111317;
+    }
+
+    /* 3D Animated Cube Logo */
+    .logo-scene {
+      width: 34px;
+      height: 34px;
+      perspective: 400px;
+    }
+    .logo-cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      animation: spinCube 7s infinite linear;
+    }
+    .cube-face {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border: 2px solid var(--gold);
+      background: rgba(255, 208, 0, 0.14);
+      box-shadow: inset 0 0 8px rgba(255, 42, 75, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 12px;
+      color: var(--gold);
+    }
+    .face-front  { transform: rotateY(0deg) translateZ(17px); }
+    .face-back   { transform: rotateY(180deg) translateZ(17px); }
+    .face-right  { transform: rotateY(90deg) translateZ(17px); border-color: var(--crimson); }
+    .face-left   { transform: rotateY(-90deg) translateZ(17px); border-color: var(--crimson); }
+    .face-top    { transform: rotateX(90deg) translateZ(17px); }
+    .face-bottom { transform: rotateX(-90deg) translateZ(17px); }
+
+    @keyframes spinCube {
+      0%   { transform: rotateX(-20deg) rotateY(0deg); }
+      100% { transform: rotateX(-20deg) rotateY(360deg); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col p-4 md:p-6 gap-5">
+
+  <!-- Top Hardware Bezel Header -->
+  <header class="gadget-panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 border-b-2 border-b-[#ff2a4b]">
+    <div class="flex items-center gap-4">
+      <div class="logo-scene">
+        <div class="logo-cube">
+          <div class="cube-face face-front">TG</div>
+          <div class="cube-face face-back">AI</div>
+          <div class="cube-face face-right"></div>
+          <div class="cube-face face-left"></div>
+          <div class="cube-face face-top"></div>
+          <div class="cube-face face-bottom"></div>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl md:text-2xl font-black tracking-wider text-white">
+            TOPGEN <span class="text-[#ffd000]">AI</span>
+          </h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest bg-[#ff2a4b]/20 text-[#ff2a4b] border border-[#ff2a4b]/50 rounded">
+            V1.2 Engine
+          </span>
+        </div>
+        <p class="text-xs text-gray-400">Autonomous 3D Web Synthesis Unit</p>
+      </div>
+    </div>
+
+    <!-- Cross-Promo Badge for Your Image-to-Video AI -->
+    <div class="flex items-center gap-3">
+      <a href="#YOUR_IMAGE_TO_VIDEO_LINK" target="_blank" class="gadget-well px-3.5 py-2 text-xs font-semibold text-gray-300 hover:text-[#ffd000] border border-[#2e323d] hover:border-[#ffd000] transition flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-[#ff2a4b] animate-pulse"></span>
+        Try Our Image-to-Video AI ↗
+      </a>
+    </div>
+  </header>
+
+  <!-- Main Split Deck -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    
+    <!-- Left Control Console (4 Columns) -->
+    <section class="lg:col-span-4 gadget-panel p-5 flex flex-col justify-between gap-4">
+      <div class="flex flex-col gap-3.5">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <span class="text-xs font-bold uppercase tracking-widest text-[#ffd000]">01 // Prompt Terminal</span>
+          <span id="statusLed" class="text-[11px] font-mono text-emerald-400">● READY</span>
+        </div>
+
+        <!-- 1-Click Quick Preset Templates -->
+        <div>
+          <span class="block text-[11px] font-mono uppercase text-gray-400 mb-1.5">Quick Load Blueprints:</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="loadPreset('saas')" class="chip-3d py-1.5 px-2 rounded text-[11px] font-semibold text-gray-200 cursor-pointer">
+              🚀 AI SaaS
+            </button>
+            <button type="button" onclick="loadPreset('business')" class="chip-3d py-1.5 px-2 rounded text-[11px] font-semibold text-gray-200 cursor-pointer">
+              🏢 Local Biz
+            </button>
+            <button type="button" onclick="loadPreset('portfolio')" class="chip-3d py-1.5 px-2 rounded text-[11px] font-semibold text-gray-200 cursor-pointer">
+              🎨 Portfolio
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="promptInput"
+          rows="7"
+          class="gadget-well w-full p-3.5 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-[#ffd000] resize-none"
+          placeholder="Describe your website or tap a blueprint above..."
+        ></textarea>
+
+        <!-- Primary 3D Action Switch -->
+        <button id="generateBtn" onclick="generateSite()" class="btn-3d-gold w-full py-3.5 text-sm cursor-pointer">
+          ⚡ Generate Website
+        </button>
+      </div>
+
+      <!-- Bottom Utility Controls -->
+      <div class="flex flex-col gap-2.5 pt-3 border-t border-gray-800">
+        <div class="flex items-center justify-between text-[11px] text-gray-500 font-mono">
+          <span>FORMAT: HTML5 + TAILWIND</span>
+          <span>5 REQ / MIN</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="downloadBtn" onclick="downloadSite()" disabled class="btn-3d-red py-2.5 px-2 text-xs opacity-50 cursor-not-allowed">
+            ⬇ Export HTML
+          </button>
+          <button type="button" onclick="togglePublishModal(true)" class="chip-3d py-2.5 px-2 rounded-lg text-xs font-bold uppercase text-[#ffd000] cursor-pointer">
+            🌐 Publish Free
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Viewport Monitor (8 Columns) -->
+    <section class="lg:col-span-8 gadget-panel p-4 flex flex-col gap-3 min-h-[540px]">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#ff2a4b]"></span>
+          <span class="w-3 h-3 rounded-full bg-[#ffd000]"></span>
+          <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+          <span class="ml-2 text-xs font-mono uppercase tracking-wider text-gray-400">Viewport Monitor</span>
+        </div>
+
+        <!-- Desktop / Mobile Toggle Switch -->
+        <div class="gadget-well p-1 flex items-center gap-1">
+          <button id="btnDesktop" onclick="setViewport('desktop')" class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#ffd000] text-black cursor-pointer">
+            🖥 Desktop
+          </button>
+          <button id="btnMobile" onclick="setViewport('mobile')" class="px-2.5 py-1 rounded text-[11px] font-bold text-gray-400 hover:text-white cursor-pointer">
+            📱 Mobile
+          </button>
+        </div>
+      </div>
+
+      <div class="gadget-well flex-1 overflow-hidden relative flex justify-center bg-[#090a0c] p-2">
+        <iframe
+          id="previewFrame"
+          title="Generated Website Preview"
+async function generateSite() {
+  const prompt = document.getElementById('promptInput').value;
+  const response = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt })
+  });
+  
+  const data = await response.json();
+  document.getElementById('previewFrame').srcdoc = data.html;
+}
