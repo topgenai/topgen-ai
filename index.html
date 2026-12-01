@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TopGen Ai — 3D Tactical Website Generator</title>
-  <script src="https://tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
       --bg-matte: #121316;
@@ -258,14 +258,102 @@
         <iframe
           id="previewFrame"
           title="Generated Website Preview"
-async function generateSite() {
-  const prompt = document.getElementById('promptInput').value;
-  const response = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt })
-  });
-  
-  const data = await response.json();
-  document.getElementById('previewFrame').srcdoc = data.html;
-}
+          sandbox="allow-scripts allow-forms allow-popups"
+          class="w-full h-full bg-white rounded-md transition-all duration-300"
+        ></iframe>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PRESETS = {
+      saas: 'A modern landing page for an AI SaaS product with a hero section, feature grid, pricing tiers, testimonials, and a call-to-action footer.',
+      business: 'A website for a local coffee shop with a welcoming hero, menu highlights, opening hours, location map placeholder, and contact form.',
+      portfolio: 'A minimal personal portfolio for a product designer with an intro, selected case studies grid, about section, and contact links.'
+    };
+
+    let generatedHtml = '';
+
+    function loadPreset(key) {
+      const input = document.getElementById('promptInput');
+      input.value = PRESETS[key] || '';
+      input.focus();
+    }
+
+    function setStatus(text, colorClass) {
+      const led = document.getElementById('statusLed');
+      led.textContent = text;
+      led.className = 'text-[11px] font-mono ' + colorClass;
+    }
+
+    function setViewport(mode) {
+      const frame = document.getElementById('previewFrame');
+      const desktop = document.getElementById('btnDesktop');
+      const mobile = document.getElementById('btnMobile');
+      const active = 'px-2.5 py-1 rounded text-[11px] font-bold bg-[#ffd000] text-black cursor-pointer';
+      const inactive = 'px-2.5 py-1 rounded text-[11px] font-bold text-gray-400 hover:text-white cursor-pointer';
+      frame.style.maxWidth = mode === 'mobile' ? '390px' : '100%';
+      desktop.className = mode === 'desktop' ? active : inactive;
+      mobile.className = mode === 'mobile' ? active : inactive;
+    }
+
+    async function generateSite() {
+      const prompt = document.getElementById('promptInput').value.trim();
+      const btn = document.getElementById('generateBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      if (!prompt) {
+        setStatus('● ENTER A PROMPT', 'text-[#ffd000]');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+      setStatus('● SYNTHESIZING', 'text-[#ffd000]');
+
+      try {
+        const response = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) throw new Error(data.error || `Generation failed (HTTP ${response.status}). The /api/generate endpoint is unavailable.`);
+        if (!data.html) throw new Error('The AI returned an empty response. Please try again.');
+
+        generatedHtml = data.html.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '');
+        document.getElementById('previewFrame').srcdoc = generatedHtml;
+        downloadBtn.disabled = false;
+        downloadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        downloadBtn.classList.add('cursor-pointer');
+        setStatus('● READY', 'text-emerald-400');
+      } catch (error) {
+        setStatus('● ERROR', 'text-[#ff2a4b]');
+        alert(error.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ Generate Website';
+      }
+    }
+
+    function downloadSite() {
+      if (!generatedHtml) return;
+      const blob = new Blob([generatedHtml], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'topgen-site.html';
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        generateSite();
+      }
+    });
+  </script>
+</body>
+</html>
