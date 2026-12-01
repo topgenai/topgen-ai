@@ -2,6 +2,35 @@ const rateLimitMap = new Map();
 const LIMIT = 5;
 const WINDOW_MS = 60 * 1000;
 const MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash'];
+const HEARTBEAT_MS = 10 * 1000;
+const RETRYABLE = [404, 429, 500, 503];
+
+const SYSTEM_PROMPT = "You are TopGen Ai, an expert web developer. Return ONLY raw, valid, self-contained HTML5 code using Tailwind CSS via CDN (<script src='https://cdn.tailwindcss.com'></script>) and vanilla JS if needed. Include modern responsive design, realistic placeholder content, and clean visual hierarchy. Do NOT wrap your output in markdown code blocks (no ```html) and do NOT include any conversational text.";
+
+// The response is newline-delimited JSON so proxies see bytes flowing during
+// long generations instead of timing out (HTTP 504) on a silent connection:
+//   {"text":"..."}  chunk of HTML
+//   {"done":true,"model":"..."}
+//   {"error":"..."}
+function sendEvent(res, event) {
+  res.write(JSON.stringify(event) + '\n');
+}
+
+async function* readSse(body) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let index;
+    while ((index = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, index).trim();
+      buffer = buffer.slice(index + 1);
+      if (line.startsWith('data:')) {
+        try { yield JSON.parse(line.slice(5)); } catch { /* skip partial frame */ }
+      }
+    }
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -37,45 +66,78 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Server missing GEMINI_API_KEY environment variable.' });
   }
 
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  // Thinking models can stay silent for a while before the first token.
+  const heartbeat = setInterval(() => res.write('\n'), HEARTBEAT_MS);
+
   const body = JSON.stringify({
-    system_instruction: {
-      parts: [{
-        text: "You are TopGen Ai, an expert web developer. Return ONLY raw, valid, self-contained HTML5 code using Tailwind CSS via CDN (<script src='https://cdn.tailwindcss.com'></script>) and vanilla JS if needed. Include modern responsive design, realistic placeholder content, and clean visual hierarchy. Do NOT wrap your output in markdown code blocks (no ```html) and do NOT include any conversational text."
-      }]
-    },
+    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
     contents: [{ parts: [{ text: prompt }] }]
   });
 
   let lastError = 'AI API error';
-  for (const model of MODELS) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body
-        }
-      );
-
-      const data = await response.json();
-      if (!response.ok) {
-        lastError = data.error?.message || 'AI API error';
-        // Overloaded, rate-limited, or retired models are worth retrying on the next one.
-        if ([404, 429, 500, 503].includes(response.status)) continue;
-        return res.status(502).json({ error: lastError });
+  try {
+    for (const model of MODELS) {
+      let response;
+      try {
+        response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body
+          }
+        );
+      } catch (error) {
+        lastError = error.message;
+        continue;
       }
 
-      const htmlCode = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      if (!htmlCode) {
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        lastError = data.error?.message || `AI API error (HTTP ${response.status})`;
+        if (RETRYABLE.includes(response.status)) continue;
+        sendEvent(res, { error: lastError });
+        return;
+      }
+
+      let receivedText = false;
+      try {
+        for await (const data of readSse(response.body)) {
+          const text = (data.candidates?.[0]?.content?.parts || [])
+            .filter((part) => !part.thought)
+            .map((part) => part.text || '')
+            .join('');
+          if (text) {
+            receivedText = true;
+            sendEvent(res, { text });
+          }
+        }
+      } catch (error) {
+        if (receivedText) {
+          sendEvent(res, { error: `The AI stream was interrupted: ${error.message}` });
+          return;
+        }
+        lastError = error.message;
+        continue;
+      }
+
+      if (!receivedText) {
         lastError = 'The AI returned an empty response.';
         continue;
       }
-      return res.status(200).json({ html: htmlCode, model });
-    } catch (error) {
-      lastError = error.message;
+      sendEvent(res, { done: true, model });
+      return;
     }
-  }
 
-  return res.status(503).json({ error: `All AI models are busy right now. Please try again shortly. (${lastError})` });
+    sendEvent(res, { error: `All AI models are busy right now. Please try again shortly. (${lastError})` });
+  } finally {
+    clearInterval(heartbeat);
+    res.end();
+  }
 }
