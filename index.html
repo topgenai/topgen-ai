@@ -11,8 +11,8 @@
       --panel-grey: #1c1e24;
       --gold: #ffd000;
       --gold-dark: #b39200;
-      --crimson: #ff2a4b;
-      --crimson-dark: #990f24;
+      --crimson: #05210b;
+      --crimson-dark: #dc0e2e;
     }
 
     body {
@@ -297,6 +297,40 @@
       mobile.className = mode === 'mobile' ? active : inactive;
     }
 
+    async function readGenerationStream(body, onProgress) {
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let html = '';
+      let finished = false;
+
+      const handleLine = (line) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        if (event.text) {
+          html += event.text;
+          onProgress(html.length);
+        }
+        if (event.done) finished = true;
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let index;
+        while ((index = buffer.indexOf('\n')) !== -1) {
+          handleLine(buffer.slice(0, index));
+          buffer = buffer.slice(index + 1);
+        }
+      }
+      handleLine(buffer + decoder.decode());
+
+      if (!finished) throw new Error('The connection closed before the site finished generating. Please try again.');
+      return html;
+    }
+
     async function generateSite() {
       const prompt = document.getElementById('promptInput').value.trim();
       const btn = document.getElementById('generateBtn');
@@ -317,12 +351,19 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ prompt })
         });
-        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !response.body) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || (response.status === 504
+            ? 'Generation timed out. Please try again with a shorter prompt.'
+            : `Generation failed (HTTP ${response.status}).`));
+        }
 
-        if (!response.ok) throw new Error(data.error || `Generation failed (HTTP ${response.status}). The /api/generate endpoint is unavailable.`);
-        if (!data.html) throw new Error('The AI returned an empty response. Please try again.');
+        const html = await readGenerationStream(response.body, (length) => {
+          btn.textContent = `Generating... ${Math.round(length / 1024)} KB`;
+        });
+        if (!html.trim()) throw new Error('The AI returned an empty response. Please try again.');
 
-        generatedHtml = data.html.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '');
+        generatedHtml = html.trim().replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '');
         document.getElementById('previewFrame').srcdoc = generatedHtml;
         downloadBtn.disabled = false;
         downloadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
