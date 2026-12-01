@@ -1,9 +1,22 @@
 const rateLimitMap = new Map();
 const LIMIT = 5;
 const WINDOW_MS = 60 * 1000;
-const MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash'];
+const MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-flash-latest',
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest'
+];
 const HEARTBEAT_MS = 10 * 1000;
 const RETRYABLE = [404, 429, 500, 503];
+// A model that accepts the request but never sends text is abandoned so the
+// next one can be tried; the whole attempt must finish within maxDuration (300s).
+const FIRST_TOKEN_TIMEOUT_MS = 45 * 1000;
+const STALL_TIMEOUT_MS = 45 * 1000;
+const TOTAL_BUDGET_MS = 270 * 1000;
 
 const SYSTEM_PROMPT = "You are TopGen Ai, an expert web developer. Return ONLY raw, valid, self-contained HTML5 code using Tailwind CSS via CDN (<script src='https://cdn.tailwindcss.com'></script>) and vanilla JS if needed. Include modern responsive design, realistic placeholder content, and clean visual hierarchy. Do NOT wrap your output in markdown code blocks (no ```html) and do NOT include any conversational text.";
 
@@ -80,9 +93,20 @@ export default async function handler(req, res) {
     contents: [{ parts: [{ text: prompt }] }]
   });
 
+  const startedAt = Date.now();
   let lastError = 'AI API error';
   try {
     for (const model of MODELS) {
+      if (Date.now() - startedAt > TOTAL_BUDGET_MS - FIRST_TOKEN_TIMEOUT_MS) break;
+
+      const controller = new AbortController();
+      let watchdog = setTimeout(() => controller.abort(), FIRST_TOKEN_TIMEOUT_MS);
+      const resetWatchdog = (ms) => {
+        clearTimeout(watchdog);
+        const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+        watchdog = setTimeout(() => controller.abort(), Math.max(1000, Math.min(ms, remaining)));
+      };
+
       let response;
       try {
         response = await fetch(
@@ -90,15 +114,18 @@ export default async function handler(req, res) {
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-            body
+            body,
+            signal: controller.signal
           }
         );
       } catch (error) {
-        lastError = error.message;
+        clearTimeout(watchdog);
+        lastError = controller.signal.aborted ? `${model} did not respond in time` : error.message;
         continue;
       }
 
       if (!response.ok) {
+        clearTimeout(watchdog);
         const data = await response.json().catch(() => ({}));
         lastError = data.error?.message || `AI API error (HTTP ${response.status})`;
         if (RETRYABLE.includes(response.status)) continue;
@@ -115,16 +142,20 @@ export default async function handler(req, res) {
             .join('');
           if (text) {
             receivedText = true;
+            resetWatchdog(STALL_TIMEOUT_MS);
             sendEvent(res, { text });
           }
         }
       } catch (error) {
+        const reason = controller.signal.aborted ? `${model} stopped responding` : error.message;
         if (receivedText) {
-          sendEvent(res, { error: `The AI stream was interrupted: ${error.message}` });
+          sendEvent(res, { error: `The AI stream was interrupted (${reason}). Please try again.` });
           return;
         }
-        lastError = error.message;
+        lastError = reason;
         continue;
+      } finally {
+        clearTimeout(watchdog);
       }
 
       if (!receivedText) {
