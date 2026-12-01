@@ -7,7 +7,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const ip = req.headers['x-forwarded-for']?.split(',') || 'unknown';
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
   const now = Date.now();
   const userRecord = rateLimitMap.get(ip) || { count: 0, startTime: now };
 
@@ -25,12 +25,13 @@ export default async function handler(req, res) {
     });
   }
 
-  const { prompt } = req.body;
-  if (!prompt || prompt.length > 1500) {
+  const prompt = req.body?.prompt;
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1500) {
     return res.status(400).json({ error: 'Prompt is required and must be under 1,500 characters.' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  // GEMIN_API_KEY is the misspelled name currently set on the Vercel project.
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GEMIN_API_KEY;
   if (!apiKey) {
     return res.status(500).json({ error: 'Server missing GEMINI_API_KEY environment variable.' });
   }
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
       throw new Error(data.error?.message || 'AI API error');
     }
 
-    const htmlCode = data.candidates?.?.content?.parts?.?.text || "";
+    const htmlCode = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
     return res.status(200).json({ html: htmlCode });
   } catch (error) {
     return res.status(500).json({ error: error.message });
