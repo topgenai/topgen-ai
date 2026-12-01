@@ -319,7 +319,7 @@
         });
         const data = await response.json().catch(() => ({}));
 
-        if (!response.ok) throw new Error(data.error || 'Generation failed.');
+        if (!response.ok) throw new Error(data.error || `Generation failed (HTTP ${response.status}). The /api/generate endpoint is unavailable.`);
         if (!data.html) throw new Error('The AI returned an empty response. Please try again.');
 
         generatedHtml = data.html.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '');
